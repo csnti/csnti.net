@@ -23,21 +23,24 @@ phases:
           git fetch origin
           git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"
         fi
-      # Fetch the submodules
+      # Fetch only the submodules we deploy. The To-Do app is already
+      # built and deployed, so skip fetching it.
       - git submodule sync --recursive
-      - git submodule update --init --recursive
+      - git submodule update --init psk-generator cat-gallery
+      # - git submodule update --init react-to-do
   pre_build:
     commands:
       - echo "Nothing to do in pre_build"
   build:
     commands:
-      # Build the To-Do app. PUBLIC_URL overrides the /react-to-do/build URL
-      # in its package.json so assets load from /react-to-do/ instead.
-      - (cd react-to-do && npm install && PUBLIC_URL=/react-to-do/ npm run build)
+      # The To-Do app is already deployed, so skip rebuilding it.
+      # PUBLIC_URL overrides the /react-to-do/build URL in its package.json
+      # so assets load from /react-to-do/ instead.
+      # - (cd react-to-do && npm install && PUBLIC_URL=/react-to-do/ npm run build)
       # Stage the site: one folder per project, each with its own index.html
-      - mkdir -p dist/react-to-do dist/psk-generator dist/cat-gallery
+      - mkdir -p dist/psk-generator dist/cat-gallery
       - cp index.html dist/
-      - cp -r react-to-do/build/. dist/react-to-do/
+      # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
 
