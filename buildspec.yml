@@ -1,31 +1,29 @@
-# Buildspec for csnti.net, works both when CodeBuild is triggered directly
-# and when it runs as the build stage of a CodePipeline.
+# Buildspec for csnti.net - used by CodeBuild directly and by CodePipeline.
 #
-# The CodePipeline source stage delivers an S3 artifact (no .git directory),
-# so we re-create the git repo here. All csnti repositories are public, so we
-# clone over HTTPS and rewrite the git@github.com submodule URLs to match -
-# no SSH keys or deploy keys required.
+# CodePipeline provides an S3 artifact without .git, so we recreate the repo
+# below. Every csnti repo is public: clone over HTTPS by rewriting the
+# git@github.com submodule URLs, so no SSH keys are needed.
 version: 0.2
 
 env:
   variables:
-    # The remote origin that will be used if building through CodePipeline
+    # Remote origin used when CodePipeline gives us a source artifact
     remote_origin: "https://github.com/csnti/csnti.net.git"
 
 phases:
   install:
     commands:
-      # Submodules are declared with git@github.com: URLs; rewrite them to HTTPS
+      # Use HTTPS for the git@github.com submodule URLs
       - git config --global url."https://github.com/".insteadOf "git@github.com:"
-      # CodePipeline gives us a plain S3 artifact, so set up git when needed
+      # Recreate the repo if there is no .git directory (CodePipeline)
       - |
         if [ ! -d ".git" ]; then
-          git init                                              # Initialize Git
-          git remote add origin "$remote_origin"                # Add the remote origin so we can fetch
-          git fetch origin                                      # Get all the things
-          git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"  # Checkout the specific commit we are building
+          git init
+          git remote add origin "$remote_origin"
+          git fetch origin
+          git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"
         fi
-      # Now that setup is complete, get submodules
+      # Fetch the submodules
       - git submodule sync --recursive
       - git submodule update --init --recursive
   pre_build:
@@ -33,12 +31,19 @@ phases:
       - echo "Nothing to do in pre_build"
   build:
     commands:
-      # Build commands...
-      - cd react-to-do && npm install && npm run build
+      # Build the To-Do app. PUBLIC_URL overrides the /react-to-do/build URL
+      # in its package.json so assets load from /react-to-do/ instead.
+      - (cd react-to-do && npm install && PUBLIC_URL=/react-to-do/ npm run build)
+      # Stage the site: one folder per project, each with its own index.html
+      - mkdir -p dist/react-to-do dist/psk-generator dist/cat-gallery
+      - cp index.html dist/
+      - cp -r react-to-do/build/. dist/react-to-do/
+      - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
+      - cp -r cat-gallery/docs/. dist/cat-gallery/
 
 artifacts:
-  # React scripts (CRA) writes its output to react-to-do/build
-  base-directory: 'react-to-do/build'
+  # dist/ mirrors the published site layout
+  base-directory: 'dist'
   files:
     - '**/*'
   discard-paths: no

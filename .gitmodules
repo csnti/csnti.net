@@ -7,3 +7,6 @@
 [submodule "psk-generator"]
 	path = psk-generator
 	url = git@github.com:csnti/psk-generator.git
+[submodule "cat-gallery"]
+	path = cat-gallery
+	url = git@github.com:csnti/cat-gallery.git
