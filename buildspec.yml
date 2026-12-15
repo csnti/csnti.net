@@ -1,48 +1,44 @@
-# This example buildspec will enable submodules for CodeBuild projects that are both 
-# triggered directly and via CodePipeline
+# Buildspec for csnti.net, works both when CodeBuild is triggered directly
+# and when it runs as the build stage of a CodePipeline.
 #
-# This buildspec is designed with help from Stack Overflow: 
-# https://stackoverflow.com/questions/42712542/how-to-auto-deploying-git-repositories-with-submodules-on-aws
-version: 0.2  # Always use version 2
+# The CodePipeline source stage delivers an S3 artifact (no .git directory),
+# so we re-create the git repo here. All csnti repositories are public, so we
+# clone over HTTPS and rewrite the git@github.com submodule URLs to match -
+# no SSH keys or deploy keys required.
+version: 0.2
+
 env:
   variables:
     # The remote origin that will be used if building through CodePipeline
-    remote_origin: "git@github.com:csnti/csnti.net.git"
-  parameter-store: 
-    # The SSH RSA Key used by our machine user
-    ssh_key: "id_rsa"
+    remote_origin: "https://github.com/csnti/csnti.net.git"
+
 phases:
   install:
     commands:
-      # Add the "machine user's" ssh key and activate it - this allows us to get private (sub) repositories
-      - mkdir -p ~/.ssh                   # Ensure the .ssh directory exists
-      - echo "$ssh_key" > ~/.ssh/id_rsa  # Save the machine user's private key
-      - chmod 600 ~/.ssh/id_rsa          # Adjust the private key permissions (avoids a critical error)
-      - eval "$(ssh-agent -s)"            # Initialize the ssh agent
-      - ssh-add ~/.ssh/id_rsa            # Add the machine user's key to the ssh "keychain"
-      # SSH Credentials have been set up. Check for a .git directory to determine if we need to set up our git package
+      # Submodules are declared with git@github.com: URLs; rewrite them to HTTPS
+      - git config --global url."https://github.com/".insteadOf "git@github.com:"
+      # CodePipeline gives us a plain S3 artifact, so set up git when needed
       - |
         if [ ! -d ".git" ]; then
           git init                                              # Initialize Git
           git remote add origin "$remote_origin"                # Add the remote origin so we can fetch
-          git fetch                                             # Get all the things
+          git fetch origin                                      # Get all the things
           git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"  # Checkout the specific commit we are building
         fi
       # Now that setup is complete, get submodules
-      - git submodule init
-      - git submodule update --recursive
-      # Additional install steps... (npm install, etc)
+      - git submodule sync --recursive
+      - git submodule update --init --recursive
   pre_build:
     commands:
-         
+      - echo "Nothing to do in pre_build"
   build:
     commands:
       # Build commands...
       - cd react-to-do && npm install && npm run build
 
 artifacts:
+  # React scripts (CRA) writes its output to react-to-do/build
+  base-directory: 'react-to-do/build'
   files:
-    # Artifact Definitions...
-     - '**/*'
-discard-paths: no
-base-directory: 'dist'
+    - '**/*'
+  discard-paths: no
