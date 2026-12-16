@@ -68,18 +68,18 @@ phases:
       # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
-      # Stamp the gallery page with the build time and both repos' last-update
-      # times. This one reads the cat-gallery submodule (that is where the page
-      # comes from), so it is kept separate from the homepage stamp above.
-      # Only the copy in dist/ is rewritten; the submodule stays untouched.
+      # Stamp the gallery page with the build time and cat-gallery main's
+      # last-update time. This one reads the cat-gallery submodule (that is
+      # where the page comes from), so it is kept separate from the homepage
+      # stamp above. Only the copy in dist/ is rewritten; the submodule stays
+      # untouched.
       - |
         now=$(date +%s)
         gal=$(git -C cat-gallery log -1 --format=%ct) || true
-        site=$(git log -1 --format=%ct) || true
-        for v in "$now" "$gal" "$site"; do
+        for v in "$now" "$gal"; do
           case $v in
             ''|*[!0-9]*)
-              echo "ERROR: could not read a git timestamp (now='$now' gallery='$gal' csnti.net='$site')" >&2
+              echo "ERROR: could not read a git timestamp (now='$now' gallery='$gal')" >&2
               exit 1 ;;
           esac
         done
@@ -90,8 +90,6 @@ phases:
           -e "s|{{DEPLOY_HUMAN}}|$(t $now '+%d %b %Y, %H:%M UTC')|g" \
           -e "s|{{GALLERY_ISO}}|$(t $gal '+%Y-%m-%dT%H:%M:%SZ')|g" \
           -e "s|{{GALLERY_HUMAN}}|$(t $gal '+%d %b %Y, %H:%M UTC')|g" \
-          -e "s|{{SITE_ISO}}|$(t $site '+%Y-%m-%dT%H:%M:%SZ')|g" \
-          -e "s|{{SITE_HUMAN}}|$(t $site '+%d %b %Y, %H:%M UTC')|g" \
           -e 's|class="deploy"|class="deploy" data-ready|' "$f"
         if grep -q '{{' "$f"; then
           echo "ERROR: unresolved timestamp placeholders in $f" >&2
@@ -104,8 +102,7 @@ phases:
           echo "ERROR: gallery page has no deploy stamp ($f)" >&2; exit 1
         fi
         echo "Stamped gallery: deployed $(t $now '+%d %b %Y, %H:%M UTC')," \
-             "cat-gallery $(t $gal '+%d %b %Y, %H:%M UTC')," \
-             "csnti.net $(t $site '+%d %b %Y, %H:%M UTC')"
+             "cat-gallery $(t $gal '+%d %b %Y, %H:%M UTC')"
 
 artifacts:
   # dist/ mirrors the published site layout
