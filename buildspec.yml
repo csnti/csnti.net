@@ -40,9 +40,72 @@ phases:
       # Stage the site: one folder per project, each with its own index.html
       - mkdir -p dist/psk-generator dist/cat-gallery
       - cp index.html dist/
+      # Stamp the homepage with the last update to csnti.net main.
+      # Deliberately independent of the cat-gallery submodule: this step reads
+      # no gallery files, so the homepage date is still stamped even if the
+      # gallery checkout or its stamp step is broken.
+      - |
+        h=dist/index.html
+        site=$(git log -1 --format=%ct) || true
+        case $site in
+          ''|*[!0-9]*)
+            echo "ERROR: could not read csnti.net commit time (got '$site')" >&2
+            exit 1 ;;
+        esac
+        sed -i \
+          -e "s|{{SITE_ISO}}|$(date -u -d "@$site" '+%Y-%m-%dT%H:%M:%SZ')|g" \
+          -e "s|{{SITE_HUMAN}}|$(date -u -d "@$site" '+%d %b %Y, %H:%M UTC')|g" \
+          -e 's|class="stamp"|class="stamp" data-ready|' "$h"
+        if grep -q '{{' "$h"; then
+          echo "ERROR: unresolved timestamp placeholders in $h" >&2
+          grep -n '{{' "$h" >&2
+          exit 1
+        fi
+        if ! grep -q 'class="stamp" data-ready' "$h"; then
+          echo "ERROR: homepage has no update stamp ($h)" >&2; exit 1
+        fi
+        echo "Stamped homepage: csnti.net main $(date -u -d "@$site" '+%d %b %Y, %H:%M UTC')"
       # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
+      # Stamp the gallery page with the build time and both repos' last-update
+      # times. This one reads the cat-gallery submodule (that is where the page
+      # comes from), so it is kept separate from the homepage stamp above.
+      # Only the copy in dist/ is rewritten; the submodule stays untouched.
+      - |
+        now=$(date +%s)
+        gal=$(git -C cat-gallery log -1 --format=%ct) || true
+        site=$(git log -1 --format=%ct) || true
+        for v in "$now" "$gal" "$site"; do
+          case $v in
+            ''|*[!0-9]*)
+              echo "ERROR: could not read a git timestamp (now='$now' gallery='$gal' csnti.net='$site')" >&2
+              exit 1 ;;
+          esac
+        done
+        t() { date -u -d "@$1" "$2"; }
+        f=dist/cat-gallery/index.html
+        sed -i \
+          -e "s|{{DEPLOY_ISO}}|$(t $now '+%Y-%m-%dT%H:%M:%SZ')|g" \
+          -e "s|{{DEPLOY_HUMAN}}|$(t $now '+%d %b %Y, %H:%M UTC')|g" \
+          -e "s|{{GALLERY_ISO}}|$(t $gal '+%Y-%m-%dT%H:%M:%SZ')|g" \
+          -e "s|{{GALLERY_HUMAN}}|$(t $gal '+%d %b %Y, %H:%M UTC')|g" \
+          -e "s|{{SITE_ISO}}|$(t $site '+%Y-%m-%dT%H:%M:%SZ')|g" \
+          -e "s|{{SITE_HUMAN}}|$(t $site '+%d %b %Y, %H:%M UTC')|g" \
+          -e 's|class="deploy"|class="deploy" data-ready|' "$f"
+        if grep -q '{{' "$f"; then
+          echo "ERROR: unresolved timestamp placeholders in $f" >&2
+          grep -n '{{' "$f" >&2
+          exit 1
+        fi
+        # Guard against a stale submodule/template that carries no stamp at
+        # all: the exact substituted attribute only exists once sed has run.
+        if ! grep -q 'class="deploy" data-ready' "$f"; then
+          echo "ERROR: gallery page has no deploy stamp ($f)" >&2; exit 1
+        fi
+        echo "Stamped gallery: deployed $(t $now '+%d %b %Y, %H:%M UTC')," \
+             "cat-gallery $(t $gal '+%d %b %Y, %H:%M UTC')," \
+             "csnti.net $(t $site '+%d %b %Y, %H:%M UTC')"
 
 artifacts:
   # dist/ mirrors the published site layout
