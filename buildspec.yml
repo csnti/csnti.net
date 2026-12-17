@@ -1,5 +1,8 @@
 # Buildspec for csnti.net - used by CodeBuild directly and by CodePipeline.
 #
+# the clone, checkout, and submodule steps below are adapted from:
+# https://stackoverflow.com/questions/42712542/how-to-auto-deploying-git-repositories-with-submodules-on-aws
+#
 # CodePipeline provides an S3 artifact without .git, so we recreate the repo
 # below. Every csnti repo is public: clone over HTTPS by rewriting the
 # git@github.com submodule URLs, so no SSH keys are needed.
@@ -54,7 +57,7 @@ phases:
         esac
         sed -i \
           -e "s|{{SITE_ISO}}|$(date -u -d "@$site" '+%Y-%m-%dT%H:%M:%SZ')|g" \
-          -e "s|{{SITE_HUMAN}}|$(date -u -d "@$site" '+%d %b %Y, %H:%M UTC')|g" \
+          -e "s|{{SITE_HUMAN}}|$(TZ=America/Los_Angeles date -d "@$site" '+%b %-d, %Y, %I:%M %p %Z')|g" \
           -e 's|class="stamp"|class="stamp" data-ready|' "$h"
         if grep -q '{{' "$h"; then
           echo "ERROR: unresolved timestamp placeholders in $h" >&2
@@ -64,7 +67,7 @@ phases:
         if ! grep -q 'class="stamp" data-ready' "$h"; then
           echo "ERROR: homepage has no update stamp ($h)" >&2; exit 1
         fi
-        echo "Stamped homepage: csnti.net main $(date -u -d "@$site" '+%d %b %Y, %H:%M UTC')"
+        echo "Stamped homepage: csnti.net main $(TZ=America/Los_Angeles date -d "@$site" '+%b %-d, %Y, %I:%M %p %Z')"
       # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
