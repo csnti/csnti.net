@@ -51,10 +51,13 @@
          as text rather than as a watermark. */
       --stamp-label:#7d8b9b; --stamp-time:#b6c2ce;
 
-      /* Layout tokens. The page's rhythm is one 28px row; --lead is the space
+      /* Layout tokens. The page's rhythm is one 34px row; --lead is the space
          under the heading and it is also one row. The column gap is one row
-         too, so there is no third spacing value. */
-      --row:28px;
+         too, so there is no third spacing value. The row was 28px; at 18px
+         the three names sat close enough to read as one block, so the one row
+         now carries enough air to separate them without breaking them into
+         three unrelated lines. */
+      --row:34px;
       --lead:var(--row);
       --rail-gap:var(--row);
     }
@@ -134,10 +137,10 @@
 
     /* One grid for the whole page. Two columns: the project list, and a rail
        exactly as wide as the theme control. The rows are the page's rhythm — a
-       40px row for the heading and the theme control, one 28px lead row, then
-       one 28px row per project — so the heading, the theme control and each
+       40px row for the heading and the theme control, one 34px lead row, then
+       one 34px row per project — so the heading, the theme control and each
        project name share one set of horizontal lines, and the vertical gaps in
-       the page are the same 28px: under the heading, between the rows, and
+       the page are the same 34px: under the heading, between the rows, and
        between the list and the footer. Every item is placed in a named grid
        area: nothing is absolutely positioned and nothing is nudged into place
        by a margin. The last three rows belong to the footer: a flexible row
@@ -149,7 +152,7 @@
       grid-template-columns:minmax(0,1fr) auto;
       /* One flexible row sits between the list and the link. It takes all the
          leftover height, so the link lands on the bottom-left corner of the
-         window; its 28px minimum keeps a row of air above the link when the
+         window; its 34px minimum keeps a row of air above the link when the
          content has already filled the window. */
       grid-template-rows:
         [head] 40px
@@ -167,7 +170,7 @@
     }
     .page > h1{ grid-column:1; grid-row:head; margin:0 }
 
-    /* The list owns the three content rows and repeats the same 28px track
+    /* The list owns the three content rows and repeats the same 34px track
        inside itself, so row n of the list is row n of the page. */
     .list{
       grid-column:1; grid-row:first / fill;
@@ -218,11 +221,19 @@
        above carries the pair down to the bottom-left corner of the window. */
     .gh-github{ grid-column:1; grid-row:foot; justify-self:start }
 
-    /* Project name + link icon. The icon is drawn rather than typed: the 🔗
-       emoji's advance width and left bearing differ between platforms, and the
-       wide bearing on some of them pushed the bullets a couple of pixels left
-       of the heading's stem. A 16px SVG box starts exactly on the same 28px
-       gutter as the heading, so the left edge lines up everywhere.
+    /* Project name + link icon. The names carry the same four type properties
+       the GitHub link above and cat-gallery's own foot credit (.home a) name —
+       Garamond, the `large` keyword, 400 weight, normal leading — so the three
+       names read as the same face and size as the gallery link they sit beside
+       on the other page. The declarations are stated here rather than left to
+       the div rule: that rule drops to 16px on the narrowest phones, which used
+       to shrink the names while the gallery's credit stayed 18px. The icon is
+       drawn rather than typed: the 🔗 emoji's advance width and left bearing
+       differ between platforms, and the wide bearing on some of them pushed the
+       bullets a couple of pixels left of the heading's stem. An 18px SVG box
+       starts exactly on the same 28px gutter as the heading and gives the three
+       names the same icon-and-gap as the GitHub link below, so every link's
+       text starts on one x instead of the project rows sitting 2px left.
        justify-self:start matters: a grid item is blockified, so a link would
        otherwise be stretched to the full width of the 1fr column and its
        hover/focus ring would paint as a giant capsule across the row. The box
@@ -231,10 +242,12 @@
     .row > a:not(.gh){
       display:inline-flex; align-items:center; gap:8px;
       justify-self:start;
+      font-family:Garamond,Georgia,serif; font-size:large; font-weight:400;
+      line-height:normal;
       border:0; border-radius:0; background:none;
     }
     .row > a:not(.gh) svg{
-      flex:none; display:block; width:16px; height:16px;
+      flex:none; display:block; width:18px; height:18px;
       color:var(--soft);
     }
     /* keyboard focus gets a tidy ring around the name only, not the whole row */
@@ -259,14 +272,20 @@
        browsers where the scrollbar takes layout space its control sits one
        scrollbar width further left than this one. --sbw is set by the script
        below to that difference, so the two sliders keep one x; overlay
-       scrollbars measure 0 and nothing moves. */
+       scrollbars measure 0 and nothing moves.
+       line-height:normal is named here as well as in the gallery's .theme.
+       This page has no leading of its own, so the labels already used the
+       font's normal box; cat-gallery inherits 1.5 from its body, and that
+       extra half-leading lifted its labels one pixel above the track. Both
+       controls now state the same leading, so their glyphs land on one y. */
     .theme{
       grid-column:2; grid-row:head; justify-self:start;
       transform:translateX(calc(-1 * var(--sbw, 0px)));
       display:flex; align-items:center; gap:9px;
       height:40px;
       font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      font-size:9.5px; font-weight:400; letter-spacing:.09em; text-transform:uppercase;
+      font-size:9.5px; font-weight:400; line-height:normal;
+      letter-spacing:.09em; text-transform:uppercase;
       color:var(--muted);
       white-space:nowrap;
     }
@@ -312,7 +331,7 @@
        width so the project names never collide with the rail, and the GitHub
        link drops to the bottom-left with the deploy stamp under it. The rhythm
        keeps to one gap value here too, 12px, since a phone has no room for the
-       desktop's 28px. */
+       desktop's 34px. */
     @media (max-width:600px){
       body{ padding:16px 14px 28px }
       h1{ font-size:28px; line-height:34px }
@@ -339,8 +358,11 @@
          control shrinks to fit rather than stealing width from the heading */
       .theme{ height:auto; margin:0; gap:6px; font-size:8px }
       .theme input[type="range"]{ width:96px }
-      /* a narrow phone may not fit the timestamp on one line; let it wrap
-         rather than run past the right margin */
+      /* The stamp spans both columns so it gets the full phone width rather
+         than the narrow column beside the control; that keeps "PM PST" from
+         orphaning onto a second line at 390px. It can still wrap on a really
+         narrow phone instead of running past the right margin. */
+      .deploy{ grid-column:1 / -1 }
       .deploy .row{ white-space:normal }
     }
     @media (max-width:420px){
