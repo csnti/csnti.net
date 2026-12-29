@@ -46,9 +46,9 @@
       /* The deploy caption's two tones, one pair shared with cat-gallery's
          --stamp-label/--stamp-time. In Solarized Light they step down to
          base01 and base00 rather than to the page's dim/muted: base1 on base3
-         is 2.5:1 and base0 is 2.9:1, and a 10/11px caption needs 4.5:1. These
-         are the same two tones the page's own text uses, so the caption reads
-         as text rather than as a watermark. */
+         is 2.5:1 and base0 is 2.9:1, and the caption is body text, so it wants
+         4.5:1. These are the same two tones the page's own text uses, so the
+         caption reads as text rather than as a watermark. */
       --stamp-label:#7d8b9b; --stamp-time:#b6c2ce;
 
       /* Layout tokens. The page's rhythm is one 34px row; --lead is the space
@@ -299,31 +299,46 @@
       outline-offset:3px;
     }
 
-    /* The deploy stamp reads as a caption on the GitHub link: it sits in the
-       row directly under it, flush with the same left edge, in the small sans
-       face cat-gallery uses for its own stamp rather than the page's serif.
+    /* The deploy stamp sits in the row directly under the GitHub link, flush
+       with the same left edge, and it is set in exactly the link's own type:
+       Garamond, `large`, 400 weight, normal leading. It used to be a 10/11px
+       sans caption, which put two unrelated faces in the same corner; now the
+       link and its stamp read as one block at every screen size. The
+       declarations are repeated here rather than inherited so the stamp never
+       drifts from .gh: a rule that resized links would move the link without
+       moving the stamp. The `large` keyword (not a px value) keeps both at the
+       browser's default text size, and the class selector keeps both at that
+       size under the 420px `div` rule, which is the one place the page changes
+       a font size.
        The footer is anchored to the bottom of the window, so space above the
        stamp only lifts the link; a plain 12px margin is the whole gap under it.
        It was an 8px margin plus a 4px translate, which painted the same place
        but gave the caption a composited layer of its own and dropped it half a
        pixel off the text grid that the glyphs are rasterised on. The build
        fills in the time; until it does (or if it cannot) the stamp stays
-       hidden.
-       The type properties here — family, size, weight, line-height, tabular
-       figures — and the --stamp-* tones below are the whole contract
-       cat-gallery's .stamp repeats, so the two captions are the same type, not
-       two lookalikes. */
+       hidden. */
     .deploy{
       grid-column:1; grid-row:stamp; justify-self:start; align-self:start;
       margin-top:12px;
-      font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      font-size:11px; font-weight:400; line-height:1.55; color:var(--stamp-time);
+      font-family:Garamond,Georgia,serif; font-size:large; font-weight:400;
+      line-height:normal;
+      color:var(--stamp-time);
       font-variant-numeric:tabular-nums;
     }
     .deploy .row{ display:block; white-space:nowrap }
+    /* At 18px the stamp is wider than a phone's content box, and the label and
+       the date are each one unbreakable run: the markup's <wbr> between them is
+       the only place the caption splits. Without that, the row's single
+       whitespace-less run either overflowed the right margin or broke inside
+       the date, leaving "PST" alone on the second line. */
+    .deploy b, .deploy time{ white-space:nowrap }
+    /* "Deployed" is the same size as the time it labels — it was 10px against
+       the 11px time, which left the caption's own two words on different type
+       scales — and it keeps only the dimmer tone that separates label from
+       value. */
     .deploy b{
-      font-size:10px; font-weight:400; letter-spacing:.02em;
-      color:var(--stamp-label); margin-right:6px;
+      font-size:inherit; font-weight:400; letter-spacing:normal;
+      color:var(--stamp-label); margin-right:.35em;
     }
     .deploy:not([data-ready]){ visibility:hidden }
 
@@ -396,7 +411,7 @@
       <span>Solarized</span>
     </div>
     <div id="deploy" class="deploy">
-      <span class="row"><b>Deployed</b><time id="deploy-time" datetime="{{DEPLOY_ISO}}">{{DEPLOY_HUMAN}}</time></span>
+      <span class="row"><b>Deployed</b><wbr><time id="deploy-time" datetime="{{DEPLOY_ISO}}">{{DEPLOY_HUMAN}}</time></span>
     </div>
     <ul class="list">
       <li class="row">
