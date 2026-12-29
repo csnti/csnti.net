@@ -43,7 +43,12 @@ phases:
       # Stage the site: one folder per project, each with its own index.html
       - mkdir -p dist/psk-generator dist/cat-gallery
       - cp index.html dist/
-      - test -s dist/index.html || { echo "ERROR: dist/index.html is missing"; exit 1; }
+      # The homepage is one file with its CSS and JS inline, so refuse to stage
+      # an empty copy. Keep this a block scalar: written as a bare one-liner the
+      # `": "` inside the braces makes YAML read the command as a mapping, and
+      # CodeBuild rejects the whole buildspec.
+      - |
+        test -s dist/index.html || { echo "ERROR: dist/index.html is missing" >&2; exit 1; }
       # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
