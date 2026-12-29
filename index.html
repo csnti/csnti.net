@@ -80,6 +80,19 @@
          were set in Garamond, so the two largest pieces of text on the page
          were in different faces. */
       font-family: Garamond, Georgia, serif;
+      /* Grayscale antialiasing with the platform's stem darkening turned off,
+         which is what cat-gallery asks for on its <body>. Both pages carry the
+         same 10px/11px sans caption and the same serif links, and they have to
+         rasterise them the same way: with the platform default (stem
+         darkening on) the caption's stems gain about a third of a pixel and the
+         text reads as semibold next to the gallery's copy of the identical
+         caption. -webkit-font-smoothing is the switch WebKit and Blink honour;
+         -moz-osx-font-smoothing is Gecko's, so Firefox on macOS lands on the
+         same rendering instead of the thicker default. Both are no-ops off
+         macOS, where neither page sets anything else, so the two sites also
+         stay identical on Windows and Linux. */
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
     }
 
     /* Nothing on this page is bold: the heading carries its weight in size
@@ -160,10 +173,18 @@
     /* The GitHub link is set exactly like a project link — same serif, same
        18px, same soft-grey icon, same underline on hover and same focus ring —
        so the footer reads as another link rather than a small caption. It sits
-       on its own row at the bottom of the page, left-aligned with the list. */
+       on its own row at the bottom of the page, left-aligned with the list.
+       Every value of that type is declared here rather than inherited from the
+       generic div rule above: cat-gallery's own link home (.home a) names the
+       same four properties, and the two links are only guaranteed to match
+       while each one states the whole contract. `large` is the keyword the
+       div rule uses, so the size still tracks the browser's default text
+       size. */
     .gh{
       display:inline-flex; align-items:center; gap:8px;
       justify-self:start;
+      font-family:Garamond,Georgia,serif; font-size:large; font-weight:400;
+      line-height:normal;
       color:var(--fg);
       white-space:nowrap;
     }
@@ -252,13 +273,18 @@
        The footer is anchored to the bottom of the window, so space above the
        stamp only lifts the link; the 4px offset drops the stamp itself, which
        puts it 12px under the link. The build fills in the time; until it does
-       (or if it cannot) the stamp stays hidden. */
+       (or if it cannot) the stamp stays hidden.
+       The type properties here — family, size, weight, line-height, tabular
+       figures — and the palette token below are the whole contract
+       cat-gallery's .stamp repeats, plus the slider blend its own --stamp-text
+       token mirrors, so the two captions are the same type, not two
+       lookalikes. */
     .deploy{
       grid-column:1; grid-row:stamp; justify-self:start; align-self:start;
       margin-top:8px;
       transform:translateY(4px);
       font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      font-size:11px; line-height:1.55; color:var(--muted);
+      font-size:11px; font-weight:400; line-height:1.55; color:var(--muted);
       font-variant-numeric:tabular-nums;
     }
     .deploy .row{ display:block; white-space:nowrap }
