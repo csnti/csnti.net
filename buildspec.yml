@@ -67,12 +67,13 @@ phases:
           esac
         done
         t() { date -u -d "@$1" "$2"; }
-        # The gallery formats its own stamp with Intl in US style on Pacific
-        # time when the build has not filled it in, so bake the same shape:
-        # "Dec 16, 2026, 9:33 PM PST", not "16 Dec 2026, 05:33 UTC".
+        # Both stamps read in US style on Pacific time, the shape the pages
+        # produce with Intl when the build has not filled them in:
+        # "Dec 16, 2026, 9:33 PM PST", not "16 Dec 2026, 05:33 UTC". The
+        # datetime attributes stay UTC ISO for machines.
         pt() { TZ=America/Los_Angeles date -d "@$1" "$2"; }
         dep_iso=$(t $now '+%Y-%m-%dT%H:%M:%SZ')
-        dep_human=$(t $now '+%d %b %Y, %H:%M UTC')
+        dep_human=$(pt $now '+%b %-d, %Y, %-I:%M %p %Z')
         gal_iso=$(t $gal '+%Y-%m-%dT%H:%M:%SZ')
         gal_human=$(pt $gal '+%b %-d, %Y, %-I:%M %p %Z')
         for f in dist/index.html dist/cat-gallery/index.html; do
@@ -101,8 +102,8 @@ phases:
               fi ;;
           esac
         done
-        echo "Stamped: deployed $(t $now '+%d %b %Y, %H:%M UTC')," \
-             "cat-gallery $(t $gal '+%d %b %Y, %H:%M UTC')"
+        echo "Stamped: deployed $(pt $now '+%b %-d, %Y, %-I:%M %p %Z')," \
+             "cat-gallery $(pt $gal '+%b %-d, %Y, %-I:%M %p %Z')"
 
 artifacts:
   # dist/ mirrors the published site layout
