@@ -25,12 +25,15 @@
       --shift:0;
 
       /* night (the original scheme) */
-      --night-bg:#241f2a; --night-fg:#f0ffff; --night-soft:#cfd8e3; --night-muted:#b6c2ce;
+      --night-bg:#241f2a; --night-fg:#f0ffff; --night-soft:#c2cedb; --night-muted:#b6c2ce;
       --night-dim:#7d8b9b; --night-accent:#8496a8;
       --night-focus:rgba(207,216,227,.55); --night-underline:rgba(207,216,227,.45);
 
-      /* Solarized Light: base3 base00 base1 base0, blue accent */
-      --sun-bg:#fdf6e3; --sun-fg:#657b83; --sun-soft:#839496; --sun-muted:#93a1a1;
+      /* Solarized Light: base3 base00 base1 base0, blue accent. The icon tint
+         is base01 rather than base0: it is the same value cat-gallery uses for
+         its own icons and links, and base0 on base3 (2.9:1) is under the 3:1 an
+         icon needs. */
+      --sun-bg:#fdf6e3; --sun-fg:#657b83; --sun-soft:#586e75; --sun-muted:#93a1a1;
       --sun-dim:#839496; --sun-accent:#268bd2;
       --sun-focus:rgba(88,110,117,.6); --sun-underline:rgba(88,110,117,.5);
 
@@ -39,6 +42,14 @@
       --bg:var(--night-bg); --fg:var(--night-fg); --soft:var(--night-soft);
       --muted:var(--night-muted); --dim:var(--night-dim); --accent:var(--night-accent);
       --focus:var(--night-focus); --underline:var(--night-underline);
+
+      /* The deploy caption's two tones, one pair shared with cat-gallery's
+         --stamp-label/--stamp-time. In Solarized Light they step down to
+         base01 and base00 rather than to the page's dim/muted: base1 on base3
+         is 2.5:1 and base0 is 2.9:1, and a 10/11px caption needs 4.5:1. These
+         are the same two tones the page's own text uses, so the caption reads
+         as text rather than as a watermark. */
+      --stamp-label:#7d8b9b; --stamp-time:#b6c2ce;
 
       /* Layout tokens. The page's rhythm is one 28px row; --lead is the space
          under the heading and it is also one row. The column gap is one row
@@ -57,6 +68,8 @@
         --accent:color-mix(in srgb,var(--sun-accent) calc(var(--shift) * 100%),var(--night-accent));
         --focus:color-mix(in srgb,var(--sun-focus) calc(var(--shift) * 100%),var(--night-focus));
         --underline:color-mix(in srgb,var(--sun-underline) calc(var(--shift) * 100%),var(--night-underline));
+        --stamp-label:color-mix(in srgb,#586e75 calc(var(--shift) * 100%),#7d8b9b);
+        --stamp-time:color-mix(in srgb,#657b83 calc(var(--shift) * 100%),#b6c2ce);
       }
     }
 
@@ -271,26 +284,27 @@
        row directly under it, flush with the same left edge, in the small sans
        face cat-gallery uses for its own stamp rather than the page's serif.
        The footer is anchored to the bottom of the window, so space above the
-       stamp only lifts the link; the 4px offset drops the stamp itself, which
-       puts it 12px under the link. The build fills in the time; until it does
-       (or if it cannot) the stamp stays hidden.
+       stamp only lifts the link; a plain 12px margin is the whole gap under it.
+       It was an 8px margin plus a 4px translate, which painted the same place
+       but gave the caption a composited layer of its own and dropped it half a
+       pixel off the text grid that the glyphs are rasterised on. The build
+       fills in the time; until it does (or if it cannot) the stamp stays
+       hidden.
        The type properties here — family, size, weight, line-height, tabular
-       figures — and the palette token below are the whole contract
-       cat-gallery's .stamp repeats, plus the slider blend its own --stamp-text
-       token mirrors, so the two captions are the same type, not two
-       lookalikes. */
+       figures — and the --stamp-* tones below are the whole contract
+       cat-gallery's .stamp repeats, so the two captions are the same type, not
+       two lookalikes. */
     .deploy{
       grid-column:1; grid-row:stamp; justify-self:start; align-self:start;
-      margin-top:8px;
-      transform:translateY(4px);
+      margin-top:12px;
       font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      font-size:11px; font-weight:400; line-height:1.55; color:var(--muted);
+      font-size:11px; font-weight:400; line-height:1.55; color:var(--stamp-time);
       font-variant-numeric:tabular-nums;
     }
     .deploy .row{ display:block; white-space:nowrap }
     .deploy b{
       font-size:10px; font-weight:400; letter-spacing:.02em;
-      color:var(--dim); margin-right:6px;
+      color:var(--stamp-label); margin-right:6px;
     }
     .deploy:not([data-ready]){ visibility:hidden }
 
@@ -325,9 +339,6 @@
          control shrinks to fit rather than stealing width from the heading */
       .theme{ height:auto; margin:0; gap:6px; font-size:8px }
       .theme input[type="range"]{ width:96px }
-      /* on a phone the footer is in the flow, not pinned to the window, so the
-         stamp needs no offset; the 8px margin above it is the whole gap */
-      .deploy{ transform:none }
       /* a narrow phone may not fit the timestamp on one line; let it wrap
          rather than run past the right margin */
       .deploy .row{ white-space:normal }
