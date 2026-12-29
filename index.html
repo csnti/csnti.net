@@ -1,167 +1,550 @@
  <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta charset="utf-8">
   <meta name="description" content="Projects by csnti: Cat Gallery, React To-Do, and PSK Generator.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#241f2a">
+  <script>
+    /* Apply the saved palette before anything is painted, so following a link
+       never flashes the other theme. The slider script below writes the same
+       key, and the cat gallery reads and writes it too, so the choice follows
+       the visitor across csnti.net. */
+    try {
+      const v = Math.min(100, Math.max(0, +localStorage.getItem('csnti-shift')));
+      document.documentElement.style.setProperty('--shift', v / 100);
+      document.documentElement.style.colorScheme = v > 50 ? 'light' : 'dark';
+    } catch (e) {}
+  </script>
   <style>
-    body {
-      background-color:#241f2a;
-      margin:0;
-      padding:24px 28px 40px;
+    :root{
+      /* 0 = the night palette, 1 = Solarized Light. The slider at the top right
+         sets --shift; every colour the page uses is a blend of the two palettes
+         below, so the page cross-fades between them. */
+      --shift:0;
+
+      /* night (the original scheme) */
+      --night-bg:#241f2a; --night-fg:#f0ffff; --night-soft:#cfd8e3; --night-muted:#b6c2ce;
+      --night-dim:#7d8b9b; --night-accent:#8496a8;
+      --night-focus:rgba(207,216,227,.55); --night-underline:rgba(207,216,227,.45);
+
+      /* Solarized Light: base3 base00 base1 base0, blue accent */
+      --sun-bg:#fdf6e3; --sun-fg:#657b83; --sun-soft:#839496; --sun-muted:#93a1a1;
+      --sun-dim:#839496; --sun-accent:#268bd2;
+      --sun-focus:rgba(88,110,117,.6); --sun-underline:rgba(88,110,117,.5);
+
+      /* the night values are the fallback, so a browser without color-mix
+         simply keeps the current look and the slider idles */
+      --bg:var(--night-bg); --fg:var(--night-fg); --soft:var(--night-soft);
+      --muted:var(--night-muted); --dim:var(--night-dim); --accent:var(--night-accent);
+      --focus:var(--night-focus); --underline:var(--night-underline);
+
+      /* Layout tokens. The page's rhythm is one 28px row; --lead is the space
+         under the heading and it is also one row. The column gap is one row
+         too, so there is no third spacing value. */
+      --row:28px;
+      --lead:var(--row);
+      --rail-gap:var(--row);
+    }
+    @supports (color:color-mix(in srgb,red,blue)){
+      :root{
+        --bg:color-mix(in srgb,var(--sun-bg) calc(var(--shift) * 100%),var(--night-bg));
+        --fg:color-mix(in srgb,var(--sun-fg) calc(var(--shift) * 100%),var(--night-fg));
+        --soft:color-mix(in srgb,var(--sun-soft) calc(var(--shift) * 100%),var(--night-soft));
+        --muted:color-mix(in srgb,var(--sun-muted) calc(var(--shift) * 100%),var(--night-muted));
+        --dim:color-mix(in srgb,var(--sun-dim) calc(var(--shift) * 100%),var(--night-dim));
+        --accent:color-mix(in srgb,var(--sun-accent) calc(var(--shift) * 100%),var(--night-accent));
+        --focus:color-mix(in srgb,var(--sun-focus) calc(var(--shift) * 100%),var(--night-focus));
+        --underline:color-mix(in srgb,var(--sun-underline) calc(var(--shift) * 100%),var(--night-underline));
+      }
     }
 
+    body {
+      background-color:var(--bg);
+      color:var(--fg);
+      margin:0;
+      padding:24px 28px 40px;
+      /* The page is a column that is at least as tall as the window, so the
+         GitHub link can be pushed to the bottom-left corner without absolute
+         positioning. When the content is taller than the window (small and
+         mobile screens), the column simply grows and the link follows the
+         content instead of overlapping it. */
+      display:flex;
+      flex-direction:column;
+      box-sizing:border-box;
+      min-height:100vh;
+      min-height:100dvh;
+      /* One serif for the heading and the project names. The heading used to
+         take the browser's default serif (Times) while the list and the links
+         were set in Garamond, so the two largest pieces of text on the page
+         were in different faces. */
+      font-family: Garamond, Georgia, serif;
+    }
+
+    /* Nothing on this page is bold: the heading carries its weight in size
+       alone, at the same normal weight as the list and the footer. */
     h1{
-      margin:0 0 16px;
+      margin:0;
       line-height:40px;
+      font-weight:400;
     }
 
     div {
-      display: fixed;
-      justify-content: left;
       margin: 0;
       text-align: left;
       font-family: Garamond, Georgia, serif;
       font-size: large;
-      background-color: #241f2a;
-      color: azure;
+      background-color: transparent;
+      color: var(--fg);
     }
 
+    /* Links set their own display value further down. Inheriting it from the
+       parent here used to make grid items stretch into full-row boxes. */
     a, a:visited, a:hover, a:active {
-      display: inherit;
       text-decoration:none;
       color: inherit;
     }
 
-    /* Heading and date share one grid row, so their vertical centres coincide
-       by construction. The GitHub pill lives in the first project row instead
-       (see .row), so it centres on "Cat Gallery". */
-    .top{
+    /* One grid for the whole page. Two columns: the project list, and a rail
+       exactly as wide as the theme control. The rows are the page's rhythm — a
+       40px row for the heading and the theme control, one 28px lead row, then
+       one 28px row per project — so the heading, the theme control and each
+       project name share one set of horizontal lines, and the vertical gaps in
+       the page are the same 28px: under the heading, between the rows, and
+       between the list and the footer. Every item is placed in a named grid
+       area: nothing is absolutely positioned and nothing is nudged into place
+       by a margin. The last three rows belong to the footer: a flexible row
+       that takes the leftover height, then the GitHub link, then the deploy
+       stamp under it. */
+    .page{
       display:grid;
-      grid-template-columns:1fr auto;
+      flex:1 1 auto;
+      grid-template-columns:minmax(0,1fr) auto;
+      /* One flexible row sits between the list and the link. It takes all the
+         leftover height, so the link lands on the bottom-left corner of the
+         window; its 28px minimum keeps a row of air above the link when the
+         content has already filled the window. */
+      grid-template-rows:
+        [head] 40px
+        [lead] minmax(var(--lead), auto)
+        [first] minmax(var(--row),auto)
+        [mid] minmax(var(--row),auto)
+        [last] minmax(var(--row),auto)
+        [fill] minmax(var(--row),1fr)
+        [foot] auto
+        [stamp] auto
+        [end];
+      column-gap:var(--rail-gap);
+      row-gap:0;
       align-items:center;
-      column-gap:20px;
-      margin-bottom:12px;
     }
-    .top h1{ grid-area:1 / 1; margin:0 }
-    /* The stamp is a full-height flex box rather than a bare line: its content
-       is centred inside a box as tall as the heading, so the date stays level
-       with the heading even if a browser enlarges the small text. */
-    .stamp{
-      grid-area:1 / 2;
-      justify-self:end;
-      display:flex;flex-direction:column;justify-content:center;align-items:flex-end;
-      min-height:40px;
-      font-size:11px;line-height:normal;color:#cfd8e3;
+    .page > h1{ grid-column:1; grid-row:head; margin:0 }
+
+    /* The list owns the three content rows and repeats the same 28px track
+       inside itself, so row n of the list is row n of the page. */
+    .list{
+      grid-column:1; grid-row:first / fill;
+      display:grid;
+      grid-template-rows:repeat(3,minmax(var(--row),auto));
+      list-style:none; margin:0; padding:0;
+    }
+    /* One project per track. The flex centring keeps the name centred in its
+       track whatever the serif's own metrics are, so the rows keep the page's
+       rhythm. */
+    .row{
+      display:flex;
+      align-items:center;
+    }
+
+    /* The GitHub link is set exactly like a project link — same serif, same
+       18px, same soft-grey icon, same underline on hover and same focus ring —
+       so the footer reads as another link rather than a small caption. It sits
+       on its own row at the bottom of the page, left-aligned with the list. */
+    .gh{
+      display:inline-flex; align-items:center; gap:8px;
+      justify-self:start;
+      color:var(--fg);
+      white-space:nowrap;
+    }
+    .gh:visited, .gh:hover, .gh:active{ display:inline-flex; color:var(--fg) }
+    .gh:hover span{
+      text-decoration:underline;
+      text-decoration-color:var(--underline);
+      text-underline-offset:3px;
+    }
+    /* the same ring the project links get, so the keyboard has one focus look */
+    .gh:focus-visible{
+      outline:2px solid var(--focus);
+      outline-offset:3px; border-radius:4px;
+    }
+    .gh svg{ flex:none; display:block; width:18px; height:18px; color:var(--soft) }
+    /* The link sits in the footer row, flush with the left edge of the content,
+       with the deploy stamp on the row directly beneath it; the flexible row
+       above carries the pair down to the bottom-left corner of the window. */
+    .gh-github{ grid-column:1; grid-row:foot; justify-self:start }
+
+    /* Project name + link icon. The icon is drawn rather than typed: the 🔗
+       emoji's advance width and left bearing differ between platforms, and the
+       wide bearing on some of them pushed the bullets a couple of pixels left
+       of the heading's stem. A 16px SVG box starts exactly on the same 28px
+       gutter as the heading, so the left edge lines up everywhere.
+       justify-self:start matters: a grid item is blockified, so a link would
+       otherwise be stretched to the full width of the 1fr column and its
+       hover/focus ring would paint as a giant capsule across the row. The box
+       stays as wide as the icon and the name, and the no-border reset keeps
+       the link from ever picking up the pill look by accident. */
+    .row > a:not(.gh){
+      display:inline-flex; align-items:center; gap:8px;
+      justify-self:start;
+      border:0; border-radius:0; background:none;
+    }
+    .row > a:not(.gh) svg{
+      flex:none; display:block; width:16px; height:16px;
+      color:var(--soft);
+    }
+    /* keyboard focus gets a tidy ring around the name only, not the whole row */
+    .row > a:not(.gh):focus-visible{
+      outline:2px solid var(--focus);
+      outline-offset:3px; border-radius:4px;
+    }
+    /* The names are plain text now that the emoji bullets are gone, so give
+       them a hover affordance that does not move anything: an underline drawn
+       under the words only. */
+    .row > a:not(.gh):hover span{
+      text-decoration:underline;
+      text-decoration-color:var(--underline);
+      text-underline-offset:3px;
+    }
+
+    /* The theme control shares the heading's row and is centred in it, so the
+       knob sits on the heading's optical centre without a nudge. It is the
+       only item in the right-hand column now, so that column is exactly as
+       wide as the control and its left edge is the slider's seat.
+       cat-gallery is taller than the window and always shows a scrollbar, so in
+       browsers where the scrollbar takes layout space its control sits one
+       scrollbar width further left than this one. --sbw is set by the script
+       below to that difference, so the two sliders keep one x; overlay
+       scrollbars measure 0 and nothing moves. */
+    .theme{
+      grid-column:2; grid-row:head; justify-self:start;
+      transform:translateX(calc(-1 * var(--sbw, 0px)));
+      display:flex; align-items:center; gap:9px;
+      height:40px;
+      font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      font-size:9.5px; font-weight:400; letter-spacing:.09em; text-transform:uppercase;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .theme input[type="range"]{
+      width:132px; margin:0;
+      accent-color:var(--accent);
+      cursor:pointer;
+    }
+    .theme input[type="range"]:focus-visible{
+      outline:2px solid var(--focus);
+      outline-offset:3px;
+    }
+
+    /* The deploy stamp reads as a caption on the GitHub link: it sits in the
+       row directly under it, flush with the same left edge, in the small sans
+       face cat-gallery uses for its own stamp rather than the page's serif.
+       The footer is anchored to the bottom of the window, so space above the
+       stamp only lifts the link; the 4px offset drops the stamp itself, which
+       puts it 12px under the link. The build fills in the time; until it does
+       (or if it cannot) the stamp stays hidden. */
+    .deploy{
+      grid-column:1; grid-row:stamp; justify-self:start; align-self:start;
+      margin-top:8px;
+      transform:translateY(4px);
+      font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      font-size:11px; line-height:1.55; color:var(--muted);
       font-variant-numeric:tabular-nums;
     }
-    .stamp b{
-      font-size:9.5px;font-weight:600;letter-spacing:.09em;
-      text-transform:uppercase;color:#b6c2ce;margin-right:6px;
+    .deploy .row{ display:block; white-space:nowrap }
+    .deploy b{
+      font-size:10px; font-weight:400; letter-spacing:.02em;
+      color:var(--dim); margin-right:6px;
     }
-    /* nudge so the date's ink centre lands on the heading's ink centre: the
-       big word's descender (the "j") and its larger type push its ink a few
-       pixels below the line-box centre it shares with the date */
-    .stamp-when{ white-space:nowrap; position:relative; top:2px }
-    /* hide only the date until the build stamps it (or JS resolves it);
-       the GitHub pill further down stays visible either way */
-    .stamp:not([data-ready]) .stamp-when{ visibility:hidden }
-    .gh{
-      display:inline-flex; align-items:center; gap:6px;
-      padding:6px 11px;
-      border:1px solid rgba(207,216,227,.28);
-      border-radius:999px;
-      background:rgba(207,216,227,.05);
-      color:azure;
-      font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      font-size:11px; line-height:1;
-      transition:background .15s ease, border-color .15s ease;
-    }
-    /* the global a:visited/hover rules would otherwise reset display to inherit */
-    .gh:visited, .gh:hover, .gh:active{ display:inline-flex; color:azure }
-    .gh:hover, .gh:focus-visible{
-      background:rgba(207,216,227,.1);
-      border-color:rgba(207,216,227,.55);
-    }
-    .gh svg{ flex:none; display:block; width:14px; height:14px }
-    /* nudge the pill down a pixel: its icon+text mass reads slightly high, so a
-       box-centred pill looks a touch above the row's text */
-    .gh{ position:relative; top:1px }
+    .deploy:not([data-ready]){ visibility:hidden }
 
-    /* Project rows: link in column 1, and in the first row the pill in column 2.
-       Grid's align-items:center puts the pill's centre on "Cat Gallery"'s centre
-       at every viewport width, and the uniform min-height keeps every row the
-       same height so the pill does not stretch the first gap. */
-    .row{
-      display:grid;
-      grid-template-columns:1fr auto;
-      align-items:center;
-      column-gap:12px;
-      min-height:28px;
-    }
-
-    /* Phones: smaller type so the date still shares the row with the heading. */
+    /* Phones: the heading keeps the slider beside it, the list spans the full
+       width so the project names never collide with the rail, and the GitHub
+       link drops to the bottom-left with the deploy stamp under it. The rhythm
+       keeps to one gap value here too, 12px, since a phone has no room for the
+       desktop's 28px. */
     @media (max-width:600px){
       body{ padding:16px 14px 28px }
       h1{ font-size:28px; line-height:34px }
-      .top{ column-gap:12px; margin-bottom:14px }
-      .stamp{ font-size:10px; min-height:34px }
-      .stamp b{ font-size:8.5px; margin-right:4px }
+      .page{
+        --lead:12px;
+        grid-template-rows:
+          [head] auto
+          [lead] minmax(var(--lead), auto)
+          [first] minmax(var(--row),auto)
+          [mid] minmax(var(--row),auto)
+          [last] minmax(var(--row),auto)
+          [fill] minmax(var(--lead),1fr)
+          [foot] auto
+          [stamp] auto
+          [end];
+        column-gap:12px;
+      }
+      /* the list ends on the last project row; the flexible row below it
+         carries the link and its stamp down to the bottom-left corner */
+      .list{ grid-column:1 / -1; grid-row:first / fill }
+      .gh{ grid-column:1 / -1; justify-self:start }
+      .gh-github{ grid-row:foot }
+      /* the column beside the heading is only as wide as the control, so the
+         control shrinks to fit rather than stealing width from the heading */
+      .theme{ height:auto; margin:0; gap:6px; font-size:8px }
+      .theme input[type="range"]{ width:96px }
+      /* on a phone the footer is in the flow, not pinned to the window, so the
+         stamp needs no offset; the 8px margin above it is the whole gap */
+      .deploy{ transform:none }
+      /* a narrow phone may not fit the timestamp on one line; let it wrap
+         rather than run past the right margin */
+      .deploy .row{ white-space:normal }
     }
     @media (max-width:420px){
       body{ padding:12px }
       div{ font-size:16px }
       h1{ font-size:22px; line-height:28px }
-      .stamp{ font-size:8.5px; min-height:28px }
-      .stamp b{ font-size:8px; margin-right:3px }
-      .gh{ font-size:9px; padding:5px 9px; gap:5px }
-      .gh svg{ width:12px; height:12px }
+    }
+    /* The narrowest phones: 22px of "Projects" plus the slider row is wider than
+       the content box, which used to shove the whole column past the right-hand
+       padding. The control gives way instead of the page. */
+    @media (max-width:360px){
+      .theme{ gap:5px; font-size:7.5px }
+      .theme input[type="range"]{ width:72px }
+    }
+    /* Fold cover screens: the control shortens once more so the heading keeps
+       its room. */
+    @media (max-width:300px){
+      .theme{ gap:4px; font-size:7px }
+      .theme input[type="range"]{ width:60px }
     }
   </style>  
   <title>csnti.net</title>
 </head>
 <body>
-  <div class="top">
+  <div class="page">
     <h1>Projects</h1>
-    <div class="stamp">
-      <span class="stamp-when"><b>Updated</b><time id="site-updated" datetime="{{SITE_ISO}}">{{SITE_HUMAN}}</time></span>
+    <div class="theme">
+      <span>Night</span>
+      <input id="theme-shift" type="range" min="0" max="100" step="1" value="0"
+             aria-label="Blend the palette from Night to Solarized Light">
+      <span>Solarized</span>
     </div>
-  </div>
-  <div>
-    <div class="row">
-      <a href="/cat-gallery/index.html">🔗 Cat Gallery</a>
-      <a class="gh" href="https://github.com/csnti" target="_blank" rel="noopener noreferrer" aria-label="csnti on GitHub (opens in a new tab)">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-        <span>https://github.com/csnti</span>
-      </a>
+    <div id="deploy" class="deploy">
+      <span class="row"><b>Deployed</b><time id="deploy-time" datetime="{{DEPLOY_ISO}}">{{DEPLOY_HUMAN}}</time></span>
     </div>
-    <div class="row">
-      <a href="/react-to-do/index.html">🔗 React To-Do</a>
-    </div>
-    <div class="row">
-      <a href="/psk-generator/psk-gen.html">🔗 PSK Generator</a>
-    </div>
+    <ul class="list">
+      <li class="row">
+        <a href="/cat-gallery/index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Cat Gallery</span>
+        </a>
+      </li>
+      <li class="row">
+        <a href="/react-to-do/index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>React To-Do</span>
+        </a>
+      </li>
+      <li class="row">
+        <a href="/psk-generator/psk-gen.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>PSK Generator</span>
+        </a>
+      </li>
+    </ul>
+    <a class="gh gh-github" href="https://github.com/csnti" target="_blank" rel="noopener noreferrer" aria-label="csnti on GitHub (opens in a new tab)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg>
+      <span>https://github.com/csnti</span>
+    </a>
   </div>
   <script>
-    /* Fallback for when this page is served without the build's substitutions:
-       fall back to the last commit time of csnti.net main. */
+    /* Palette slider: --shift (0..1) is read by every colour token in the style
+       block, so moving the knob cross-fades the whole palette. A click without
+       a drag eases the knob to the opposite end over 3.7 seconds; a drag cancels
+       that and stops wherever the user lets go. color-scheme flips past the
+       midpoint so native widgets stay legible on a light page. The chosen value
+       is stored under the key the cat gallery reads too. */
     (() => {
-      const el = document.querySelector('#site-updated');
-      if (!el || /^\d{4}-\d{2}-\d{2}T/.test(el.dateTime)) return;
-      fetch('https://api.github.com/repos/csnti/csnti.net/commits/main',
-        {headers:{Accept:'application/vnd.github+json'}})
-        .then(r => r.ok ? r.json() : Promise.reject(r.status))
-        .then(j => {
-          const d = new Date(j.commit.committer.date);
+      const input = document.querySelector('#theme-shift');
+      if (!input) return;
+      const root = document.documentElement;
+      const SHIFT_KEY = 'csnti-shift';
+
+      /* Keep the slider on the same x as cat-gallery's. The gallery is taller
+         than the window, so it always shows a scrollbar; this page is short, so
+         it usually does not. In a browser whose scrollbar takes layout space,
+         that puts the gallery's control one scrollbar width further left, so
+         offset this one by the difference. Both terms are 0 with overlay
+         scrollbars, and if this page ever scrolls too, its own scrollbar has
+         already moved it and the difference shrinks to 0. */
+      const scrollbar = () => {
+        const probe = document.createElement('div');
+        probe.style.cssText =
+          'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll;';
+        document.body.append(probe);
+        const w = probe.offsetWidth - probe.clientWidth;
+        probe.remove();
+        return w;
+      };
+      const alignToGallery = () => {
+        const own = innerWidth - document.documentElement.clientWidth;
+        root.style.setProperty('--sbw', Math.max(0, scrollbar() - own) + 'px');
+      };
+      alignToGallery();
+      addEventListener('resize', alignToGallery);
+
+      /* One write per gesture rather than one per animation frame. */
+      const save = v => {
+        try { localStorage.setItem(SHIFT_KEY, String(Math.round(v))); } catch (e) {}
+      };
+
+      /* The browser's own chrome should follow the page: a fixed purple
+         theme-color around a cream Solarized page looks like a mistake on a
+         phone. body's background is the resolved blend, so read it back. */
+      const meta = document.querySelector('meta[name="theme-color"]');
+      let chrome = '';
+      const syncChrome = () => {
+        if (!meta) return;
+        const c = getComputedStyle(document.body).backgroundColor;
+        if (c && c !== chrome) meta.setAttribute('content', chrome = c);
+      };
+      const TRAVEL = 3700;                 // ms for one click to cross over
+      let raf = 0, pressed = false, moved = false, fromX = 0, fromValue = 0;
+      let heading = 0, turning = false, gliding = false;
+
+      const paint = v => {
+        const t = v / 100;
+        root.style.setProperty('--shift', t);
+        root.style.colorScheme = t > .5 ? 'light' : 'dark';
+        syncChrome();
+      };
+      const stop = () => {
+        gliding = false;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      };
+
+      /* easeInOutQuad: unhurried at both ends, quickest through the middle */
+      const ease = p => p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
+
+      const glide = target => {
+        stop();
+        heading = target;
+        save(target);                        // the chosen end, even mid-sweep
+        gliding = true;
+        const from = +input.value;
+        const t0 = performance.now();
+        const step = now => {
+          const p = Math.min(1, (now - t0) / TRAVEL);
+          const v = from + (target - from) * ease(p);
+          input.value = v;
+          paint(v);
+          if (p < 1) {
+            raf = requestAnimationFrame(step);
+          } else {
+            raf = 0; gliding = false;
+          }
+        };
+        raf = requestAnimationFrame(step);
+      };
+
+      input.addEventListener('pointerdown', e => {
+        if (e.button) return;
+        turning = !!raf;                    // a click during a glide turns it round
+        stop();
+        pressed = true; moved = false;
+        fromX = e.clientX; fromValue = +input.value;
+      });
+
+      /* A click on the track moves the thumb for you: Firefox does it when the
+         button is released, Chromium while it is held. Either way that value is
+         not the user's, it is the click the glide is about to replace, so ignore
+         it rather than letting it jump the palette and cancel the glide. Once
+         the pointer has travelled the value is the user's, drag included. */
+      input.addEventListener('input', () => {
+        if (pressed && !moved) return;
+        if (gliding && !pressed) return;
+        stop();
+        paint(+input.value);
+        save(+input.value);                  // a drag keeps its last value
+      });
+
+      addEventListener('pointermove', e => {
+        if (!pressed || moved) return;
+        if (Math.abs(e.clientX - fromX) > 5) { moved = true; paint(+input.value); }
+      });
+
+      addEventListener('pointerup', () => {
+        if (!pressed) return;
+        const dragged = moved;
+        pressed = false;
+        if (dragged) return;                 // the drag chose where it stops
+        input.value = fromValue;             // undo the track-click jump
+        paint(fromValue);
+        glide(turning ? (heading > 50 ? 0 : 100) : (fromValue < 50 ? 100 : 0));
+      });
+
+      addEventListener('pointercancel', () => {
+        if (!pressed) return;
+        pressed = false;
+        if (!moved) { input.value = fromValue; paint(fromValue); }
+      });
+
+      /* arrow keys, Home and End cancel a glide and take over from there */
+      input.addEventListener('keydown', stop);
+
+      /* Start where the visitor left off, whether the palette came from this
+         page or from the gallery. */
+      const saved = () => {
+        let v = 0;
+        try { v = +localStorage.getItem(SHIFT_KEY); } catch (e) {}
+        return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+      };
+      input.value = saved();
+      paint(+input.value);
+
+      /* Back and Forward can restore this page from the browser's own cache,
+         DOM and all: the palette on screen would then be the one from when the
+         page was left, not the one saved since on another page. When that
+         happens, take the saved value again. */
+      addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        stop();
+        input.value = saved();
+        paint(+input.value);
+      });
+    })();
+  </script>
+  <script>
+    /* Deploy stamp. The csnti.net build substitutes the DEPLOY_ISO and
+       DEPLOY_HUMAN placeholders in dist/index.html and marks the element
+       data-ready, so the time is baked into the page. Served without a build,
+       fall back to this page's Last-Modified time, shown in the same US/Pacific
+       format the rest of the site uses; if that cannot be read the stamp stays
+       hidden. It is the caption under the GitHub link at the bottom left. */
+    (() => {
+      const box = document.querySelector('#deploy');
+      const el = document.querySelector('#deploy-time');
+      if (!box || !el) return;
+      if (/^\d{4}-\d{2}-\d{2}T/.test(el.dateTime)) { box.dataset.ready = ''; return; }
+      fetch(location.href, {method:'HEAD', cache:'no-store'})
+        .then(r => r.headers.get('last-modified'))
+        .then(lm => {
+          if (!lm) return;
+          const d = new Date(lm);
+          if (isNaN(d)) return;
           el.dateTime = d.toISOString();
-          /* Match the build's format (Dec 15, 2026, 05:23 PM PST) so local
-             previews and production have the same width and layout. */
-          el.textContent = new Intl.DateTimeFormat('en-US', {
-            month:'short', day:'numeric', year:'numeric',
-            hour:'2-digit', minute:'2-digit', hour12:true,
-            timeZone:'America/Los_Angeles', timeZoneName:'short'
-          }).format(d);
-          el.closest('.stamp').dataset.ready = '';
+          el.textContent = d.toLocaleString('en-US', {
+            year:'numeric', month:'short', day:'numeric',
+            hour:'numeric', minute:'2-digit', timeZoneName:'short',
+            timeZone:'America/Los_Angeles'});
+          box.dataset.ready = '';
         })
         .catch(() => {});
     })();
