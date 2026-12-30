@@ -26,20 +26,38 @@ phases:
           git fetch origin
           git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"
         fi
-      # Fetch only the submodules we deploy. The To-Do app is already
-      # built and deployed, so skip fetching it.
+      # Fetch the submodules we deploy: the two static projects and the
+      # To-Do app, which pre_build/build compile below.
       - git submodule sync --recursive
-      - git submodule update --init psk-generator cat-gallery
-      # - git submodule update --init react-to-do
+      - git submodule update --init psk-generator cat-gallery react-to-do
   pre_build:
     commands:
       - echo "Nothing to do in pre_build"
   build:
     commands:
-      # The To-Do app is already deployed, so skip rebuilding it.
-      # PUBLIC_URL overrides the /react-to-do/build URL in its package.json
-      # so assets load from /react-to-do/ instead.
-      # - (cd react-to-do && npm install && PUBLIC_URL=/react-to-do/ npm run build)
+      # Build the To-Do app. Keep it out of a `build` folder: BUILD_PATH sends
+      # create-react-app's output straight into dist/react-to-do/ instead of its
+      # default build/ directory, so no build folder is created or deployed.
+      # PUBLIC_URL sets the asset URLs to /react-to-do/ and overrides the
+      # /react-to-do/build homepage in its package.json, so the app is served
+      # from /react-to-do/ - the path the homepage links to.
+      - |
+        (cd react-to-do \
+          && npm ci --no-audit --no-fund \
+          && PUBLIC_URL=/react-to-do/ BUILD_PATH=../dist/react-to-do npm run build)
+      # Refuse to stage a missing To-Do app, or one whose page still points at
+      # /react-to-do/build/ or has no /react-to-do/ asset URLs. Keep this a
+      # block scalar: written as a bare one-liner the `": "` inside the braces
+      # makes YAML read the command as a mapping, and CodeBuild rejects the
+      # whole buildspec.
+      - |
+        test -s dist/react-to-do/index.html || { echo "ERROR: dist/react-to-do/index.html is missing" >&2; exit 1; }
+        if grep -q '/react-to-do/build/' dist/react-to-do/index.html; then
+          echo "ERROR: To-Do page still points at /react-to-do/build/" >&2; exit 1
+        fi
+        if ! grep -q '/react-to-do/static/' dist/react-to-do/index.html; then
+          echo "ERROR: To-Do page has no /react-to-do/ asset URLs" >&2; exit 1
+        fi
       # Stage the site: one folder per project, each with its own index.html
       - mkdir -p dist/psk-generator dist/cat-gallery
       - cp index.html dist/
@@ -49,7 +67,6 @@ phases:
       # CodeBuild rejects the whole buildspec.
       - |
         test -s dist/index.html || { echo "ERROR: dist/index.html is missing" >&2; exit 1; }
-      # - cp -r react-to-do/build/. dist/react-to-do/
       - cp -r psk-generator/. dist/psk-generator/ && rm -f dist/psk-generator/.git
       - cp -r cat-gallery/docs/. dist/cat-gallery/
       # Stamp the pages: the homepage shows this deployment's time, the gallery
