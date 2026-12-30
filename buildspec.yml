@@ -27,9 +27,18 @@ phases:
           git checkout -f "$CODEBUILD_RESOLVED_SOURCE_VERSION"
         fi
       # Fetch the submodules we deploy: the two static projects and the
-      # To-Do app, which pre_build/build compile below.
+      # To-Do app, which pre_build/build compile below. `branch = main` in
+      # .gitmodules names the branch, and --remote checks out that branch's
+      # tip instead of the commit this repo pins. So a deploy always ships
+      # the latest submodule main without a bump commit here.
+      #
+      # The cost is reproducibility: the same csnti.net commit can build a
+      # different site months later, and a broken submodule main fails this
+      # deploy. The resolved SHAs are printed so the build log still says
+      # exactly which code went out.
       - git submodule sync --recursive
-      - git submodule update --init psk-generator cat-gallery react-to-do
+      - git submodule update --init --remote psk-generator cat-gallery react-to-do
+      - git submodule foreach 'echo "submodule $sm_path at $(git rev-parse --short HEAD)"'
   pre_build:
     commands:
       - echo "Nothing to do in pre_build"

@@ -1,12 +1,16 @@
 [submodule "react-expenses"]
 	path = react-expenses
 	url = git@github.com:csnti/react-expenses.git
+	branch = main
 [submodule "react-to-do"]
 	path = react-to-do
 	url = git@github.com:csnti/react-to-do.git
+	branch = main
 [submodule "psk-generator"]
 	path = psk-generator
 	url = git@github.com:csnti/psk-generator.git
+	branch = main
 [submodule "cat-gallery"]
 	path = cat-gallery
 	url = git@github.com:csnti/cat-gallery.git
+	branch = main
