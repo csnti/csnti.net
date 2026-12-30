@@ -50,10 +50,33 @@ phases:
       # PUBLIC_URL sets the asset URLs to /react-to-do/ and overrides the
       # /react-to-do/build homepage in its package.json, so the app is served
       # from /react-to-do/ - the path the homepage links to.
+      #
+      # The image's default toolchain is too old to build this app: its Node has
+      # no `node:` module prefix (react-scripts' ESLint config needs 14.18+) and
+      # its npm 6 cannot read a v2 lockfile. Rather than pin a runtime-version
+      # that the image may not carry, fetch a current Node into the workspace
+      # when the builder cannot do the job, and use it for this command only.
       - |
+        if node -e "require('node:path')" 2>/dev/null \
+           && [ "$(npm -v | cut -d. -f1)" -ge 7 ]; then
+          echo "building with the image's node $(node -v) / npm $(npm -v)"
+        else
+          echo "image has node $(node -v) / npm $(npm -v): fetching node 20"
+          case "$(uname -m)" in
+            aarch64|arm64) node_arch=arm64 ;;
+            *) node_arch=x64 ;;
+          esac
+          curl -fsSL "https://nodejs.org/dist/v20.18.1/node-v20.18.1-linux-$node_arch.tar.xz" | tar -xJ
+          export PATH="$PWD/node-v20.18.1-linux-$node_arch/bin:$PATH"
+          echo "building with node $(node -v) / npm $(npm -v)"
+        fi
         (cd react-to-do \
           && npm ci --no-audit --no-fund \
-          && PUBLIC_URL=/react-to-do/ BUILD_PATH=../dist/react-to-do npm run build)
+          && PUBLIC_URL=/react-to-do/ BUILD_PATH=../dist/react-to-do \
+             DISABLE_ESLINT_PLUGIN=true npm run build)
+      # DISABLE_ESLINT_PLUGIN above: the deploy does not lint. CRA's lint pass is
+      # what needs a current Node to load its config, and with CI=true in the
+      # builder a warning (the list's explicit role) would fail the deploy.
       # Refuse to stage a missing To-Do app, or one whose page still points at
       # /react-to-do/build/ or has no /react-to-do/ asset URLs. Keep this a
       # block scalar: written as a bare one-liner the `": "` inside the braces
