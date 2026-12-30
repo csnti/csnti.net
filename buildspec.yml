@@ -54,21 +54,42 @@ phases:
       # The image's default toolchain is too old to build this app: its Node has
       # no `node:` module prefix (react-scripts' ESLint config needs 14.18+) and
       # its npm 6 cannot read a v2 lockfile. Rather than pin a runtime-version
-      # that the image may not carry, fetch a current Node into the workspace
+      # that the image may not carry, fetch a suitable Node into the workspace
       # when the builder cannot do the job, and use it for this command only.
+      #
+      # The image itself is older than it looks: glibc 2.26, while node 20's
+      # binaries need 2.28, so a straight download of node 20 dies with
+      # `GLIBC_2.27 not found`. Try node 20 and, if it will not run here, fall
+      # back to node 16 - its binaries are built against glibc 2.17, and it has
+      # the `node:` prefix and npm 8 that this app needs. Both are known-good
+      # builds of react-to-do (same bundle hash).
       - |
         if node -e "require('node:path')" 2>/dev/null \
            && [ "$(npm -v | cut -d. -f1)" -ge 7 ]; then
           echo "building with the image's node $(node -v) / npm $(npm -v)"
         else
-          echo "image has node $(node -v) / npm $(npm -v): fetching node 20"
+          echo "image has node $(node -v) / npm $(npm -v): fetching a newer node"
           case "$(uname -m)" in
             aarch64|arm64) node_arch=arm64 ;;
             *) node_arch=x64 ;;
           esac
-          curl -fsSL "https://nodejs.org/dist/v20.18.1/node-v20.18.1-linux-$node_arch.tar.xz" | tar -xJ
-          export PATH="$PWD/node-v20.18.1-linux-$node_arch/bin:$PATH"
+          for node_ver in 20.18.1 16.20.2; do
+            rm -rf node-toolchain
+            mkdir node-toolchain
+            if curl -fsSL "https://nodejs.org/dist/v$node_ver/node-v$node_ver-linux-$node_arch.tar.xz" \
+                 | tar -xJ -C node-toolchain --strip-components=1 \
+               && node-toolchain/bin/node -v >/dev/null 2>&1; then
+              export PATH="$PWD/node-toolchain/bin:$PATH"
+              echo "using node $node_ver"
+              break
+            fi
+            echo "node $node_ver cannot run on this image; trying the next one"
+          done
           echo "building with node $(node -v) / npm $(npm -v)"
+          node -e "require('node:path')" || {
+            echo "ERROR: no usable node found on this image" >&2
+            exit 1
+          }
         fi
         (cd react-to-do \
           && npm ci --no-audit --no-fund \
